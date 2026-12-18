@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="abd" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#484e60"/>
+      <stop offset="55%" stop-color="#252831"/>
+      <stop offset="100%" stop-color="#171920"/>
+    </radialGradient>
+    <radialGradient id="head" cx="38%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#4c5366"/>
+      <stop offset="60%" stop-color="#252831"/>
+      <stop offset="100%" stop-color="#171920"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Hanging silk thread -->
+  <line x1="32" y1="0" x2="32" y2="17" stroke="#2c303d" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Legs (with subtle light halo for dark panels) -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#f5f7fc" stroke-opacity="0.7" stroke-width="5">
+      <path d="M24 30 L14 21 L9 27"/>
+      <path d="M40 30 L50 21 L55 27"/>
+      <path d="M23 34 L12 29 L8 37"/>
+      <path d="M41 34 L52 29 L56 37"/>
+      <path d="M24 38 L13 36 L10 45"/>
+      <path d="M40 38 L51 36 L54 45"/>
+      <path d="M26 42 L18 45 L16 53"/>
+      <path d="M38 42 L46 45 L48 53"/>
+    </g>
+    <g stroke="#1e2028" stroke-width="3">
+      <path d="M24 30 L14 21 L9 27"/>
+      <path d="M40 30 L50 21 L55 27"/>
+      <path d="M23 34 L12 29 L8 37"/>
+      <path d="M41 34 L52 29 L56 37"/>
+      <path d="M24 38 L13 36 L10 45"/>
+      <path d="M40 38 L51 36 L54 45"/>
+      <path d="M26 42 L18 45 L16 53"/>
+      <path d="M38 42 L46 45 L48 53"/>
+    </g>
+  </g>
+
+  <!-- Body -->
+  <ellipse cx="32" cy="17.5" rx="3.4" ry="2.6" fill="#171920"/>
+  <ellipse cx="32" cy="28.5" rx="11.5" ry="12.5" fill="url(#abd)" stroke="#f5f7fc" stroke-opacity="0.35" stroke-width="1.2"/>
+  <ellipse cx="32" cy="41.5" rx="9.5" ry="8" fill="url(#head)" stroke="#f5f7fc" stroke-opacity="0.35" stroke-width="1.2"/>
+
+  <!-- Soft highlight -->
+  <ellipse cx="27.5" cy="23.5" rx="3.8" ry="2.1" transform="rotate(-26 27.5 23.5)" fill="#ffffff" fill-opacity="0.18"/>
+
+  <!-- Expressive eyes -->
+  <circle cx="28.4" cy="43.2" r="3.1" fill="#fafbfe"/>
+  <circle cx="35.6" cy="43.2" r="3.1" fill="#fafbfe"/>
+  <circle cx="28.4" cy="43.2" r="1.65" fill="#161820"/>
+  <circle cx="35.6" cy="43.2" r="1.65" fill="#161820"/>
+  <circle cx="27.7" cy="42.4" r="0.65" fill="#ffffff"/>
+  <circle cx="34.9" cy="42.4" r="0.65" fill="#ffffff"/>
+  <circle cx="24.8" cy="41.2" r="1.05" fill="#f0f3fa" fill-opacity="0.82"/>
+  <circle cx="39.2" cy="41.2" r="1.05" fill="#f0f3fa" fill-opacity="0.82"/>
+</svg>

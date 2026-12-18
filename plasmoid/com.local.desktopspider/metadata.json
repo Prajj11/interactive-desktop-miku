@@ -1,0 +1,18 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "com.local.desktopspider",
+    "Name": "Desktop Spider Toggle",
+    "Description": "Toggle the interactive hanging Desktop Spider on or off",
+    "Icon": "desktop-spider",
+    "Version": "0.1.0",
+    "Category": "Utilities",
+    "License": "MIT",
+    "Authors": [
+      {
+        "Name": "Local user"
+      }
+    ]
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

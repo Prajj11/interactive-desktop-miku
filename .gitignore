@@ -1,0 +1,36 @@
+# Build outputs (qmake6 / make)
+build/
+Makefile
+Makefile.*
+.qmake.stash
+*.o
+*.a
+*.so
+*.so.*
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+desktop-spider
+
+# Qt Creator & IDE files
+*.pro.user
+*.pro.user.*
+*.qbs.user*
+*.autosave
+compile_commands.json
+.cache/
+.clangd/
+.vscode/
+.idea/
+
+# Runtime / debug / temp files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+*.lock
+
+# OS metadata
+.DS_Store
+Thumbs.db
