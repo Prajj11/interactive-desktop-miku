@@ -4,6 +4,12 @@
 
 namespace Spider {
 
+enum class SpiderMode {
+    Still,
+    Crawl,
+    FollowCursor,
+};
+
 class AppSettings {
 public:
     static constexpr double kDefaultAnchorXRatio = 0.5;
@@ -24,6 +30,9 @@ public:
     QString screenName() const { return m_screenName; }
     void setScreenName(const QString &name);
 
+    SpiderMode mode() const { return m_mode; }
+    void setMode(SpiderMode mode);
+
     bool launchAtLogin() const;
     bool setLaunchAtLogin(bool enabled, const QString &executablePath);
 
@@ -34,6 +43,7 @@ private:
     double m_anchorXRatio = kDefaultAnchorXRatio;
     double m_restLength = kDefaultRestLength;
     QString m_screenName;
+    SpiderMode m_mode = SpiderMode::Crawl;
     QString m_configPath;
 };
 

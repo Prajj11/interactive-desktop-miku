@@ -1,12 +1,17 @@
+#include "crawl_capability.h"
+#include "cursor_tracker.h"
+#include "follow_cursor_capability.h"
 #include "settings.h"
 #include "spider_window.h"
 #include "tray_controller.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QScreen>
 #include <QSocketNotifier>
 
 #include <csignal>
+#include <memory>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -42,7 +47,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("desktop-spider"));
     app.setApplicationDisplayName(QStringLiteral("Desktop Spider"));
-    app.setApplicationVersion(QStringLiteral("0.1.0"));
+    app.setApplicationVersion(QStringLiteral("0.2.0"));
     app.setOrganizationName(QStringLiteral("desktop-spider"));
     app.setQuitOnLastWindowClosed(false);
 
@@ -73,9 +78,54 @@ int main(int argc, char *argv[]) {
     }
 
     Spider::SpiderWindow window(settings);
+    Spider::CursorTracker cursorTracker(&window);
+
+    auto crawlCap = std::make_unique<Spider::CrawlCapability>(false);
+    Spider::CrawlCapability *crawlPtr = crawlCap.get();
+    window.addCapability(std::move(crawlCap));
+
+    auto followCap = std::make_unique<Spider::FollowCursorCapability>(false);
+    Spider::FollowCursorCapability *followPtr = followCap.get();
+    window.addCapability(std::move(followCap));
+
+    auto applyMode = [&](Spider::SpiderMode mode) {
+        const bool isCrawl = (mode == Spider::SpiderMode::Crawl);
+        const bool isFollow = (mode == Spider::SpiderMode::FollowCursor);
+
+        crawlPtr->setEnabled(isCrawl);
+        followPtr->setEnabled(isFollow);
+        window.setInputPassthrough(isFollow);
+
+        if (isFollow) {
+            cursorTracker.start();
+        } else {
+            cursorTracker.stop();
+            followPtr->clearTarget();
+            window.physics().clearLookTarget();
+            if (!isCrawl) {
+                window.physics().clearCrawlAnim();
+            }
+        }
+    };
+
+    QObject::connect(&cursorTracker, &Spider::CursorTracker::cursorMoved, &window,
+                     [&window, followPtr](const QPointF &globalPos) {
+                         if (QScreen *s = window.targetScreen()) {
+                             const QPointF origin = s->availableGeometry().topLeft();
+                             followPtr->setCursorTarget(globalPos - origin);
+                         } else {
+                             followPtr->setCursorTarget(globalPos);
+                         }
+                     });
+
     Spider::TrayController tray(settings, window);
+    QObject::connect(&tray, &Spider::TrayController::modeChanged, &window, applyMode);
+
+    // Ensure KWin cursor script is always unloaded cleanly on quit
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &cursorTracker, &Spider::CursorTracker::stop);
 
     window.initializeAndShow();
+    applyMode(settings.mode());
     tray.show();
 
     const int rc = app.exec();

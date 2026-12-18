@@ -32,6 +32,7 @@ public:
     void initializeAndShow();
     void resetPosition();
     void moveToScreen(QScreen *screen);
+    void setInputPassthrough(bool enabled);
     QScreen *targetScreen() const { return m_targetScreen; }
 
     void addCapability(std::unique_ptr<Capability> capability);
@@ -80,6 +81,7 @@ private:
 
     QRect m_lastMaskRect;
     bool m_maskExpanded = false;
+    bool m_inputPassthrough = false;
     bool m_activeLeftDrag = false;
     bool m_needsSaveAfterSettle = false;
     int m_ticksSinceSaveCheck = 0;

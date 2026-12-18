@@ -175,6 +175,19 @@ void SpiderWindow::moveToScreen(QScreen *screen) {
     update();
 }
 
+void SpiderWindow::setInputPassthrough(bool enabled) {
+    if (m_inputPassthrough == enabled) {
+        return;
+    }
+    m_inputPassthrough = enabled;
+    if (enabled && m_activeLeftDrag) {
+        m_activeLeftDrag = false;
+        m_physics.endDrag(m_physics.spiderPos());
+        unsetCursor();
+    }
+    updateInputMask(true);
+}
+
 void SpiderWindow::addCapability(std::unique_ptr<Capability> capability) {
     if (capability) {
         m_capabilities.push_back(std::move(capability));
@@ -342,6 +355,18 @@ void SpiderWindow::persistPosition() {
 }
 
 void SpiderWindow::updateInputMask(bool force) {
+    if (m_inputPassthrough) {
+        if (force || m_maskExpanded || !m_lastMaskRect.isEmpty()) {
+            // In Qt, an empty QRegion clears the mask (making the whole window accept input).
+            // Setting a 1x1 rect completely outside the surface produces an empty clipped
+            // wl_surface input region on Wayland so 100% of clicks pass straight through.
+            setMask(QRegion(-100, -100, 1, 1));
+            m_maskExpanded = false;
+            m_lastMaskRect = QRect();
+        }
+        return;
+    }
+
     if (m_activeLeftDrag) {
         if (!m_maskExpanded || force) {
             // Empty QRegion clears the mask -> full surface receives drag events

@@ -1,13 +1,14 @@
 #include "tray_controller.h"
-#include "settings.h"
 #include "spider_renderer.h"
 #include "spider_window.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QMenu>
 #include <QScreen>
+#include <QSignalBlocker>
 #include <QSystemTrayIcon>
 
 namespace Spider {
@@ -20,7 +21,7 @@ TrayController::TrayController(AppSettings &settings, SpiderWindow &window, QObj
     buildMenu();
 
     m_trayIcon = new QSystemTrayIcon(SpiderRenderer::renderTrayIcon(64), this);
-    m_trayIcon->setToolTip(QStringLiteral("Desktop Spider — drag or right-click"));
+    m_trayIcon->setToolTip(QStringLiteral("Desktop Spider — right-click for modes"));
     m_trayIcon->setContextMenu(m_menu);
 
     connect(&m_window, &SpiderWindow::contextMenuRequested, this, &TrayController::showContextMenuAt);
@@ -43,6 +44,33 @@ void TrayController::buildMenu() {
     QAction *resetAction = m_menu->addAction(QStringLiteral("Reset Position"));
     connect(resetAction, &QAction::triggered, &m_window, &SpiderWindow::resetPosition);
 
+    m_modeMenu = m_menu->addMenu(QStringLiteral("Mode"));
+    m_modeGroup = new QActionGroup(m_modeMenu);
+    m_modeGroup->setExclusive(true);
+
+    m_stillAction = m_modeMenu->addAction(QStringLiteral("Still"));
+    m_stillAction->setCheckable(true);
+    m_modeGroup->addAction(m_stillAction);
+    connect(m_stillAction, &QAction::triggered, this, [this]() {
+        onModeSelected(SpiderMode::Still);
+    });
+
+    m_crawlAction = m_modeMenu->addAction(QStringLiteral("Lazy Crawl"));
+    m_crawlAction->setCheckable(true);
+    m_modeGroup->addAction(m_crawlAction);
+    connect(m_crawlAction, &QAction::triggered, this, [this]() {
+        onModeSelected(SpiderMode::Crawl);
+    });
+
+    m_followAction = m_modeMenu->addAction(QStringLiteral("Follow Cursor"));
+    m_followAction->setCheckable(true);
+    m_modeGroup->addAction(m_followAction);
+    connect(m_followAction, &QAction::triggered, this, [this]() {
+        onModeSelected(SpiderMode::FollowCursor);
+    });
+
+    syncModeActions();
+
     m_displaysMenu = m_menu->addMenu(QStringLiteral("Move to Display"));
     rebuildDisplaysMenu();
 
@@ -55,6 +83,22 @@ void TrayController::buildMenu() {
 
     QAction *quitAction = m_menu->addAction(QStringLiteral("Quit"));
     connect(quitAction, &QAction::triggered, qApp, &QCoreApplication::quit);
+}
+
+void TrayController::syncModeActions() {
+    const SpiderMode mode = m_settings.mode();
+    if (m_stillAction) {
+        const QSignalBlocker b(m_stillAction);
+        m_stillAction->setChecked(mode == SpiderMode::Still);
+    }
+    if (m_crawlAction) {
+        const QSignalBlocker b(m_crawlAction);
+        m_crawlAction->setChecked(mode == SpiderMode::Crawl);
+    }
+    if (m_followAction) {
+        const QSignalBlocker b(m_followAction);
+        m_followAction->setChecked(mode == SpiderMode::FollowCursor);
+    }
 }
 
 void TrayController::rebuildDisplaysMenu() {
@@ -86,10 +130,16 @@ void TrayController::rebuildDisplaysMenu() {
     }
 }
 
+void TrayController::onModeSelected(SpiderMode mode) {
+    m_settings.setMode(mode);
+    m_settings.save();
+    syncModeActions();
+    Q_EMIT modeChanged(mode);
+}
+
 void TrayController::onToggleLaunchAtLogin(bool checked) {
     const QString exePath = QCoreApplication::applicationFilePath();
     if (!m_settings.setLaunchAtLogin(checked, exePath)) {
-        // Revert checkbox cleanly if writing/removing the autostart file failed
         const QSignalBlocker blocker(m_autostartAction);
         m_autostartAction->setChecked(m_settings.launchAtLogin());
     }
@@ -102,6 +152,7 @@ void TrayController::show() {
 }
 
 void TrayController::showContextMenuAt(const QPoint &globalPos) {
+    syncModeActions();
     if (m_autostartAction) {
         const QSignalBlocker blocker(m_autostartAction);
         m_autostartAction->setChecked(m_settings.launchAtLogin());

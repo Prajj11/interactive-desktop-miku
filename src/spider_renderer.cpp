@@ -86,6 +86,9 @@ void SpiderRenderer::drawLegs(QPainter &painter, const SpiderPhysics &physics) c
     const double excite = physics.excitement();
     const double dragFactor = physics.isDragging() ? 1.0 : 0.0;
     const double speed = std::clamp(physics.speed() / 650.0, 0.0, 1.0);
+    const CrawlAnimMode crawlMode = physics.crawlAnimMode();
+    const double crawlPhase = physics.crawlPhase();
+    const double crawlFacing = physics.crawlFacing();
 
     // 4 pairs of graceful articulated 2-segment legs radiating from the waist/cephalothorax
     struct LegSpec {
@@ -106,43 +109,66 @@ void SpiderRenderer::drawLegs(QPainter &painter, const SpiderPhysics &physics) c
         {  5.8,   8.0,  14.2,  10.8,  16.2,  18.8, 3.5 },
     };
 
-    auto drawOneLeg = [&](const LegSpec &leg, double side) {
-        // Subtle idle twitching + playful flutter when grabbed/tossed
-        const double twitchAmp = 1.0 + excite * 1.9 + dragFactor * 0.8;
-        const double twitchRate = 2.0 + excite * 5.0;
-        const double wave = std::sin(t * twitchRate + leg.phase * 1.4 + (side < 0 ? 0.8 : 0.0));
-        const double splay = speed * 2.2 - dragFactor * 1.1;
+    for (int i = 0; i < 4; ++i) {
+        const auto &leg = rightLegs[i];
+        auto drawWithGait = [&](double side) {
+            double gaitKneeX = 0.0;
+            double gaitKneeY = 0.0;
+            double gaitFootX = 0.0;
+            double gaitFootY = 0.0;
 
-        const QPointF start(leg.startX * side, leg.startY);
-        const QPointF knee(
-            (leg.kneeX + splay * 0.65) * side,
-            leg.kneeY + wave * 1.15 * twitchAmp);
-        const QPointF foot(
-            (leg.footX + splay) * side,
-            leg.footY + wave * 2.0 * twitchAmp + (dragFactor * -1.4));
+            if (crawlMode == CrawlAnimMode::WalkBar) {
+                // Alternating spider walking stride along the menu bar edge
+                const double offset = ((i % 2 == 0) ? 0.0 : 3.14159265) + (side < 0 ? 1.5707963 : 0.0);
+                const double stride = std::sin(crawlPhase + offset);
+                const double lift = std::max(0.0, std::cos(crawlPhase + offset));
+                gaitKneeX = stride * 2.1 * crawlFacing;
+                gaitFootX = stride * 3.4 * crawlFacing;
+                gaitKneeY = -lift * 1.9;
+                gaitFootY = -lift * 2.8;
+            } else if (crawlMode == CrawlAnimMode::ClimbVertical) {
+                // Alternating vertical pulling/rappelling motion along the silk thread
+                const double offset = (i * 1.55) + (side < 0 ? 3.14159265 : 0.0);
+                const double climbWave = std::sin(crawlPhase + offset);
+                gaitKneeY = climbWave * 2.3;
+                gaitFootY = climbWave * 3.6;
+                gaitFootX = -std::abs(climbWave) * 1.2 * side;
+            }
 
-        QPainterPath p;
-        p.moveTo(start);
-        p.lineTo(knee);
-        p.lineTo(foot);
+            const double twitchAmp = 1.0 + excite * 1.9 + dragFactor * 0.8;
+            const double twitchRate = 2.0 + excite * 5.0;
+            const double wave = std::sin(t * twitchRate + leg.phase * 1.4 + (side < 0 ? 0.8 : 0.0));
+            const double splay = speed * 2.2 - dragFactor * 1.1;
 
-        // Very subtle light outer stroke so legs read crisply on dark windows too
-        painter.setPen(QPen(QColor(255, 255, 255, 58), 3.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(p);
+            const QPointF start(leg.startX * side, leg.startY);
+            const QPointF knee(
+                (leg.kneeX + splay * 0.65) * side + gaitKneeX,
+                leg.kneeY + wave * 1.15 * twitchAmp + gaitKneeY);
+            const QPointF foot(
+                (leg.footX + splay) * side + gaitFootX,
+                leg.footY + wave * 2.0 * twitchAmp + (dragFactor * -1.4) + gaitFootY);
 
-        // Main leg stroke
-        painter.setPen(QPen(legColor(), 2.65, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.drawPath(p);
+            QPainterPath p;
+            p.moveTo(start);
+            p.lineTo(knee);
+            p.lineTo(foot);
 
-        // Delicate top sheen
-        painter.setPen(QPen(legHighlight(), 0.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter.drawLine(start, knee);
-    };
+            // Very subtle light outer stroke so legs read crisply on dark windows too
+            painter.setPen(QPen(QColor(255, 255, 255, 58), 3.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawPath(p);
 
-    for (const auto &leg : rightLegs) {
-        drawOneLeg(leg, -1.0);
-        drawOneLeg(leg,  1.0);
+            // Main leg stroke
+            painter.setPen(QPen(legColor(), 2.65, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.drawPath(p);
+
+            // Delicate top sheen
+            painter.setPen(QPen(legHighlight(), 0.9, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter.drawLine(start, knee);
+        };
+
+        drawWithGait(-1.0);
+        drawWithGait( 1.0);
     }
 
     // Tiny friendly pedipalps near the face
@@ -216,9 +242,24 @@ void SpiderRenderer::drawEyes(QPainter &painter, const SpiderPhysics &physics) c
     const double blink = physics.blinkAmount();
     const double widen = 1.0 + physics.excitement() * 0.14;
 
-    // Pupils glance gently toward movement direction
-    const double lookX = std::clamp(physics.velocity().x() / 520.0, -1.0, 1.0) * 1.15;
-    const double lookY = std::clamp(physics.velocity().y() / 650.0, -1.0, 1.0) * 0.9;
+    // Pupils glance gently toward cursor (when following) or movement direction
+    double lookX = 0.0;
+    double lookY = 0.0;
+    if (physics.hasLookTarget()) {
+        const QPointF delta = physics.lookTarget() - physics.renderedPos();
+        const double len = std::hypot(delta.x(), delta.y());
+        if (len > 1.0) {
+            const double strength = std::min(1.0, len / 42.0);
+            lookX = (delta.x() / len) * 1.25 * strength;
+            lookY = (delta.y() / len) * 1.05 * strength;
+        }
+    } else {
+        const double walkLookX = (physics.crawlAnimMode() == CrawlAnimMode::WalkBar)
+            ? (physics.crawlFacing() * 0.9)
+            : 0.0;
+        lookX = std::clamp(physics.velocity().x() / 520.0 + walkLookX, -1.0, 1.0) * 1.15;
+        lookY = std::clamp(physics.velocity().y() / 650.0, -1.0, 1.0) * 0.9;
+    }
 
     const QPointF eyeCenters[2] = {
         QPointF(-3.6, 10.6),

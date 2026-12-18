@@ -12,7 +12,9 @@ qrc_*.cpp
 ui_*.h
 desktop-spider
 
-# Qt Creator & IDE files
+# Qt / QML / Plasma caches & generated files
+*.qmlc
+*.jsc
 *.pro.user
 *.pro.user.*
 *.qbs.user*
@@ -23,13 +25,16 @@ compile_commands.json
 .vscode/
 .idea/
 
-# Runtime / debug / temp files
+# Local runtime / debug / temp files & settings
 *.log
 *.tmp
 *.swp
 *.swo
 *~
 *.lock
+settings.ini
+desktop-spider-cursor.js
+*.desktop
 
 # OS metadata
 .DS_Store

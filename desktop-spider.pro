@@ -1,4 +1,4 @@
-QT       += core gui widgets
+QT       += core gui widgets dbus
 
 CONFIG   += c++20 release
 TARGET    = desktop-spider
@@ -9,6 +9,9 @@ LIBS        += -lLayerShellQtInterface
 
 HEADERS += \
     src/capability.h \
+    src/crawl_capability.h \
+    src/cursor_tracker.h \
+    src/follow_cursor_capability.h \
     src/settings.h \
     src/physics.h \
     src/spider_renderer.h \
@@ -17,6 +20,9 @@ HEADERS += \
 
 SOURCES += \
     src/main.cpp \
+    src/crawl_capability.cpp \
+    src/cursor_tracker.cpp \
+    src/follow_cursor_capability.cpp \
     src/settings.cpp \
     src/physics.cpp \
     src/spider_renderer.cpp \

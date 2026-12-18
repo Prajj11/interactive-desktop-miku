@@ -2,12 +2,24 @@
 
 A lightweight, interactive hanging spider companion for **KDE Plasma 6 on Wayland** (built and tested on **CachyOS**), using native **C++20, Qt 6, and `layer-shell-qt`**.
 
-![Desktop Spider running on KDE Plasma 6 Wayland](assets/preview.jpg)
+## Screenshots
+
+![Desktop Spider hanging over wallpaper](assets/preview.jpg)
+
+| Crawling along the top menu bar | Dropping down on its silk thread |
+| :---: | :---: |
+| ![Crawling along the top menu bar](assets/crawl-bar.jpg) | ![Dropping down on its silk thread](assets/crawl-drop.jpg) |
+
+![System tray Mode menu showing Still, Lazy Crawl, and Follow Cursor](assets/modes-menu.jpg)
 
 ## Features
 
 - **Friendly vector spider** — compact charcoal spider with expressive blinking eyes, subtle idle sway, leg flutter when grabbed or tossed, a silk thread with a tiny anchor bead, and a subtle light rim halo so it stays crisp over light wallpapers, dark windows, and colorful areas. Zero external images or network requests.
 - **Hanging & toss physics** — launches centered just below the KDE top panel. Drag vertically to change thread length, drag horizontally to slide the top anchor to where you release, and flick to toss it into a bounded swing and settle.
+- **Three switchable modes** (radio menu under **Mode** in the tray/right-click menu):
+  - **Still** — manual drag, drop, and toss only.
+  - **Lazy Crawl** *(default)* — three relaxed autonomous movements: crawling sideways along the underside of the top menu bar, lowering vertically into the upper ~65% of the desktop, and climbing back up its silk thread. Yields immediately whenever you grab, drag, or toss it.
+  - **Follow Cursor** — lazily glides on its silk thread toward your mouse pointer at a ~48 px offset with eyes glancing at the cursor. Becomes click-through so it never blocks clicks (switch back via the system tray icon). Uses a temporary KWin D-Bus script (`org.kde.kwin.Scripting`) that is only loaded while this mode is active and cleanly unloaded on mode switch or exit.
 - **Native KDE Wayland integration**
   - Frameless, transparent `QRasterWindow` backed by `zwlr_layer_shell_v1` (`LayerTop`).
   - Stays above ordinary windows and yields to fullscreen applications.
@@ -51,6 +63,7 @@ CLI options:
 - **Left-click and drag** the spider to reposition or toss it.
 - **Right-click** the spider or **system tray icon** for:
   - **Reset Position** — returns the spider below the center of the top edge at default hang length.
+  - **Mode** — radio menu to switch between **Still**, **Lazy Crawl** *(default)*, and **Follow Cursor**.
   - **Move to Display** — moves between monitors (shown when 2+ displays are connected).
   - **Launch at Login** — toggles `~/.config/autostart/desktop-spider.desktop` (off by default).
   - **Quit** — exits cleanly.
@@ -112,6 +125,7 @@ Per-user settings are stored in standard XDG locations:
 - **Stacking & fullscreen apps** — `LayerTop` keeps the spider above ordinary windows while letting fullscreen apps cover it. KWin ultimately controls compositor stacking (lock screens and system overlays remain above it).
 - **Non-Wayland fallback** — on X11 or Wayland compositors without `zwlr_layer_shell_v1`, the app falls back to a frameless `WindowStaysOnTopHint | Tool | WindowDoesNotAcceptFocus` window, where exact placement and taskbar hiding depend on the window manager.
 - **Top panel margin** — with `exclusive_zone = 0` and all four anchors set, KWin positions the surface in the usable region below the top panel (`1920×1040` on a `1920×1080` display with a `40 px` panel). Auto-hide or floating panel rules are controlled by Plasma.
+- **Global cursor tracking (`Follow Cursor` mode)** — Wayland prevents ordinary apps from reading the global cursor position over other windows. On KDE Plasma, `Follow Cursor` loads a temporary KWin script over D-Bus (`org.kde.kwin.Scripting`) only while that mode is active, and unloads it cleanly on mode switch or exit. On non-KWin compositors, `Follow Cursor` will remain inert while `Still` and `Lazy Crawl` continue to work normally.
 
 ## Project Structure & Extension Points
 
@@ -119,14 +133,21 @@ Per-user settings are stored in standard XDG locations:
 .gitignore
 desktop-spider.pro          # qmake6 project file
 assets/
-  desktop-spider.svg        # Standalone local vector icon
+  desktop-spider.svg          # Standalone local vector icon
+  preview.jpg                 # Desktop preview screenshot
+  crawl-bar.jpg               # Crawling along the top panel
+  crawl-drop.jpg              # Lowering down on its silk thread
+  modes-menu.jpg              # Tray menu showing Still, Lazy Crawl, and Follow Cursor
 scripts/
-  toggle-spider.sh          # Start/stop/status/reset helper with flock guard
+  toggle-spider.sh            # Start/stop/status/reset helper with flock guard
 plasmoid/
-  com.local.desktopspider/  # Optional KDE Plasma 6 panel toggle widget
+  com.local.desktopspider/    # Optional KDE Plasma 6 panel toggle widget
 src/
-  capability.h              # Extension interface for future capabilities
-  physics.{h,cpp}           # Standalone simulation (drag, anchor glide, toss, bounds)
+  capability.h                # Extension interface for future capabilities
+  crawl_capability.{h,cpp}    # Lazy 3-movement autonomous crawl (bar, up, down)
+  follow_cursor_capability.{h,cpp} # Smooth offset cursor-follow behavior
+  cursor_tracker.{h,cpp}      # KWin 6 D-Bus global cursor bridge (Follow mode only)
+  physics.{h,cpp}             # Standalone simulation (drag, anchor glide, toss, bounds)
   spider_renderer.{h,cpp}   # Pure QPainter vector art (spider, thread, tray icon)
   spider_window.{h,cpp}     # Layer-shell window, input mask, screen recovery
   tray_controller.{h,cpp}   # System tray icon and context menu

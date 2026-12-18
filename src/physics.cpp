@@ -66,6 +66,9 @@ void SpiderPhysics::configureInitial(double anchorXRatio, double restLength) {
     m_angularVel = 0.0;
     m_isDragging = false;
     m_excitement = 0.0;
+    m_crawlMode = CrawlAnimMode::None;
+    m_crawlPhase = 0.0;
+    m_crawlFacing = 0.0;
     m_samples.clear();
     clampAllToBounds();
 }
@@ -87,6 +90,8 @@ double SpiderPhysics::speed() const {
 
 void SpiderPhysics::beginDrag(const QPointF &pointerPos) {
     m_isDragging = true;
+    m_crawlMode = CrawlAnimMode::None;
+    m_crawlFacing = 0.0;
     m_grabOffset = QPointF(m_posX - pointerPos.x(), m_posY - pointerPos.y());
     // Gently pull grab point closer if user clicked on the outer edge of the hit area
     const double offsetLen = std::hypot(m_grabOffset.x(), m_grabOffset.y());
@@ -153,6 +158,68 @@ QPointF SpiderPhysics::endDrag(const QPointF &pointerPos) {
 
     m_samples.clear();
     return QPointF(m_velX, m_velY);
+}
+
+void SpiderPhysics::setCrawlTarget(double anchorX, double restLength, CrawlAnimMode mode, double facingDir, double phase) {
+    if (m_isDragging) {
+        return;
+    }
+
+    const double margin = std::min(kEdgeMargin, m_boundsW * 0.25);
+    const double clampedX = clampDouble(anchorX, margin, m_boundsW - margin);
+    const double clampedY = clampDouble(restLength, kCrawlBarY, maxRestLength());
+
+    m_anchorX = clampedX;
+    m_targetAnchorX = clampedX;
+    m_restLength = clampedY;
+
+    // Track position directly during calm crawling so the spider moves smoothly
+    // without triggering spring bounce.
+    m_posX = clampedX;
+    m_posY = clampedY;
+    m_velX = (mode == CrawlAnimMode::WalkBar) ? (facingDir * 42.0) : 0.0;
+    m_velY = 0.0;
+
+    m_crawlMode = mode;
+    m_crawlFacing = facingDir;
+    m_crawlPhase = phase;
+}
+
+void SpiderPhysics::clearCrawlAnim() {
+    m_crawlMode = CrawlAnimMode::None;
+    m_crawlFacing = 0.0;
+}
+
+void SpiderPhysics::setFollowTarget(double anchorX, double restLength, double velX, double velY,
+                                    CrawlAnimMode mode, double facingDir, double phase) {
+    if (m_isDragging) {
+        return;
+    }
+
+    const double margin = std::min(kEdgeMargin, m_boundsW * 0.25);
+    const double clampedX = clampDouble(anchorX, margin, m_boundsW - margin);
+    const double clampedY = clampDouble(restLength, kCrawlBarY, maxRestLength());
+
+    m_anchorX = clampedX;
+    m_targetAnchorX = clampedX;
+    m_restLength = clampedY;
+    m_posX = clampedX;
+    m_posY = clampedY;
+    m_velX = velX;
+    m_velY = velY;
+
+    m_crawlMode = mode;
+    m_crawlFacing = facingDir;
+    m_crawlPhase = phase;
+}
+
+void SpiderPhysics::setLookTarget(const QPointF &localPos) {
+    m_lookTarget = localPos;
+    m_hasLookTarget = true;
+}
+
+void SpiderPhysics::clearLookTarget() {
+    m_hasLookTarget = false;
 }
 
 void SpiderPhysics::recordSample(double x, double y) {
@@ -315,10 +382,17 @@ void SpiderPhysics::step(double dtSeconds) {
         }
     }
 
-    // Body pendulum tilt follows the rope direction + subtle idle sway
+    // Body pendulum tilt follows the rope direction + subtle idle sway (or gentle walk/chase lean)
     const double swayAngle = std::sin(m_idleTime * 1.45) * 0.036; // ~2.1 deg calm sway
     const double ropeAngle = (dist > 4.0) ? std::atan2(-(m_posX - m_anchorX), std::max(18.0, m_posY)) : 0.0;
-    const double targetAngle = clampDouble(ropeAngle * 0.88 + swayAngle, -kMaxAngleRad, kMaxAngleRad);
+    double motionLean = 0.0;
+    if (m_crawlMode == CrawlAnimMode::WalkBar) {
+        motionLean = -m_crawlFacing * 0.22 + std::sin(m_crawlPhase * 2.0) * 0.045;
+    } else if (m_hasLookTarget) {
+        // Gentle playful lean trailing behind fast cursor chases
+        motionLean = clampDouble(m_velX / 1100.0, -0.45, 0.45);
+    }
+    const double targetAngle = clampDouble(ropeAngle * 0.88 + swayAngle + motionLean, -kMaxAngleRad, kMaxAngleRad);
 
     const double angAccel = 42.0 * (targetAngle - m_angle) - 7.8 * m_angularVel;
     m_angularVel += angAccel * dt;
@@ -338,7 +412,7 @@ void SpiderPhysics::clampAllToBounds() {
     m_anchorX = clampDouble(m_anchorX, margin, m_boundsW - margin);
     m_targetAnchorX = clampDouble(m_targetAnchorX, margin, m_boundsW - margin);
     m_posX = clampDouble(m_posX, margin, m_boundsW - margin);
-    m_posY = clampDouble(m_posY, kMinRestLength * 0.55, std::max(kMinRestLength * 0.55, m_boundsH - kSpiderRadius - 14.0));
+    m_posY = clampDouble(m_posY, kCrawlBarY, std::max(kCrawlBarY, m_boundsH - kSpiderRadius - 14.0));
 }
 
 QPointF SpiderPhysics::renderedPos() const {

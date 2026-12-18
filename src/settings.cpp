@@ -15,7 +15,24 @@ namespace {
 constexpr const char *kOrgFolder = "desktop-spider";
 constexpr const char *kSettingsFile = "settings.ini";
 constexpr const char *kDesktopFile = "desktop-spider.desktop";
+
+QString modeToString(SpiderMode mode) {
+    switch (mode) {
+    case SpiderMode::Still: return QStringLiteral("still");
+    case SpiderMode::Crawl: return QStringLiteral("crawl");
+    case SpiderMode::FollowCursor: return QStringLiteral("follow");
+    }
+    return QStringLiteral("crawl");
 }
+
+SpiderMode stringToMode(const QString &str, bool fallbackCrawl) {
+    const QString s = str.trimmed().toLower();
+    if (s == QLatin1String("still")) return SpiderMode::Still;
+    if (s == QLatin1String("crawl")) return SpiderMode::Crawl;
+    if (s == QLatin1String("follow") || s == QLatin1String("followcursor")) return SpiderMode::FollowCursor;
+    return fallbackCrawl ? SpiderMode::Crawl : SpiderMode::Still;
+}
+} // namespace
 
 AppSettings::AppSettings() {
     const QString configRoot = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
@@ -32,6 +49,10 @@ void AppSettings::load() {
         settings.value(QStringLiteral("position/restLength"), kDefaultRestLength).toDouble(),
         36.0, 2000.0);
     m_screenName = settings.value(QStringLiteral("position/screenName"), QString()).toString();
+
+    const bool legacyCrawl = settings.value(QStringLiteral("behavior/crawlEnabled"), true).toBool();
+    const QString modeStr = settings.value(QStringLiteral("behavior/mode"), QString()).toString();
+    m_mode = stringToMode(modeStr, legacyCrawl);
 }
 
 void AppSettings::save() {
@@ -40,6 +61,7 @@ void AppSettings::save() {
     settings.setValue(QStringLiteral("position/anchorXRatio"), m_anchorXRatio);
     settings.setValue(QStringLiteral("position/restLength"), m_restLength);
     settings.setValue(QStringLiteral("position/screenName"), m_screenName);
+    settings.setValue(QStringLiteral("behavior/mode"), modeToString(m_mode));
     settings.sync();
 }
 
@@ -59,6 +81,10 @@ void AppSettings::setRestLength(double length) {
 
 void AppSettings::setScreenName(const QString &name) {
     m_screenName = name;
+}
+
+void AppSettings::setMode(SpiderMode mode) {
+    m_mode = mode;
 }
 
 QString AppSettings::configFilePath() const {
