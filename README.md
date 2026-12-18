@@ -2,6 +2,8 @@
 
 A lightweight, interactive hanging spider companion for **KDE Plasma 6 on Wayland** (built and tested on **CachyOS**), using native **C++20, Qt 6, and `layer-shell-qt`**.
 
+![Desktop Spider running on KDE Plasma 6 Wayland](assets/preview.jpg)
+
 ## Features
 
 - **Friendly vector spider** — compact charcoal spider with expressive blinking eyes, subtle idle sway, leg flutter when grabbed or tossed, a silk thread with a tiny anchor bead, and a subtle light rim halo so it stays crisp over light wallpapers, dark windows, and colorful areas. Zero external images or network requests.
