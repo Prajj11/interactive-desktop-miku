@@ -1,136 +1,107 @@
 #include "settings.h"
-
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QSettings>
+#include <QFormLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QSaveFile>
+#include <QScreen>
+#include <QSpinBox>
 #include <QStandardPaths>
-#include <QTextStream>
 
-#include <algorithm>
-
-namespace Spider {
-
-namespace {
-constexpr const char *kOrgFolder = "desktop-spider";
-constexpr const char *kSettingsFile = "settings.ini";
-constexpr const char *kDesktopFile = "desktop-spider.desktop";
-
-QString modeToString(SpiderMode mode) {
-    switch (mode) {
-    case SpiderMode::Still: return QStringLiteral("still");
-    case SpiderMode::Crawl: return QStringLiteral("crawl");
-    case SpiderMode::FollowCursor: return QStringLiteral("follow");
-    }
-    return QStringLiteral("crawl");
+static QString startup() {
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
+           "/autostart/desktop-miku.desktop";
 }
-
-SpiderMode stringToMode(const QString &str, bool fallbackCrawl) {
-    const QString s = str.trimmed().toLower();
-    if (s == QLatin1String("still")) return SpiderMode::Still;
-    if (s == QLatin1String("crawl")) return SpiderMode::Crawl;
-    if (s == QLatin1String("follow") || s == QLatin1String("followcursor")) return SpiderMode::FollowCursor;
-    return fallbackCrawl ? SpiderMode::Crawl : SpiderMode::Still;
+Settings::Settings() {
+    size = qBound(72, data.value("size", 120).toInt(), 240);
+    speed = qBound(40, data.value("speed", 100).toInt(), 180);
+    frequency = qBound(25, data.value("frequency", 100).toInt(), 200);
+    sensitivity = qBound(25, data.value("sensitivity", 100).toInt(), 200);
+    display = data.value("display").toString();
+    sound = data.value("sound").toBool();
+    mode = Mode(qBound(0, data.value("mode").toInt(), 5));
 }
-} // namespace
-
-AppSettings::AppSettings() {
-    const QString configRoot = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-    m_configPath = QDir(configRoot).filePath(QString::fromLatin1(kOrgFolder) + QLatin1Char('/') + QString::fromLatin1(kSettingsFile));
-    load();
+void Settings::save() {
+    data.setValue("size", size);
+    data.setValue("speed", speed);
+    data.setValue("frequency", frequency);
+    data.setValue("sensitivity", sensitivity);
+    data.setValue("display", display);
+    data.remove("top");
+    data.setValue("sound", sound);
+    data.setValue("mode", int(mode));
+    data.sync();
 }
-
-void AppSettings::load() {
-    QSettings settings(m_configPath, QSettings::IniFormat);
-    m_anchorXRatio = std::clamp(
-        settings.value(QStringLiteral("position/anchorXRatio"), kDefaultAnchorXRatio).toDouble(),
-        0.04, 0.96);
-    m_restLength = std::clamp(
-        settings.value(QStringLiteral("position/restLength"), kDefaultRestLength).toDouble(),
-        36.0, 2000.0);
-    m_screenName = settings.value(QStringLiteral("position/screenName"), QString()).toString();
-
-    const bool legacyCrawl = settings.value(QStringLiteral("behavior/crawlEnabled"), true).toBool();
-    const QString modeStr = settings.value(QStringLiteral("behavior/mode"), QString()).toString();
-    m_mode = stringToMode(modeStr, legacyCrawl);
-}
-
-void AppSettings::save() {
-    QDir().mkpath(QFileInfo(m_configPath).absolutePath());
-    QSettings settings(m_configPath, QSettings::IniFormat);
-    settings.setValue(QStringLiteral("position/anchorXRatio"), m_anchorXRatio);
-    settings.setValue(QStringLiteral("position/restLength"), m_restLength);
-    settings.setValue(QStringLiteral("position/screenName"), m_screenName);
-    settings.setValue(QStringLiteral("behavior/mode"), modeToString(m_mode));
-    settings.sync();
-}
-
-void AppSettings::resetPositionDefaults() {
-    m_anchorXRatio = kDefaultAnchorXRatio;
-    m_restLength = kDefaultRestLength;
+void Settings::reset() {
+    size = 120;
+    speed = frequency = sensitivity = 100;
+    mode = Roam;
+    display.clear();
+    sound = false;
+    data.clear();
+    QFile::remove(startup());
     save();
 }
-
-void AppSettings::setAnchorXRatio(double ratio) {
-    m_anchorXRatio = std::clamp(ratio, 0.04, 0.96);
-}
-
-void AppSettings::setRestLength(double length) {
-    m_restLength = std::clamp(length, 36.0, 2000.0);
-}
-
-void AppSettings::setScreenName(const QString &name) {
-    m_screenName = name;
-}
-
-void AppSettings::setMode(SpiderMode mode) {
-    m_mode = mode;
-}
-
-QString AppSettings::configFilePath() const {
-    return m_configPath;
-}
-
-QString AppSettings::autostartFilePath() const {
-    const QString configRoot = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-    return QDir(configRoot).filePath(QStringLiteral("autostart/") + QString::fromLatin1(kDesktopFile));
-}
-
-bool AppSettings::launchAtLogin() const {
-    const QString path = autostartFilePath();
-    if (!QFileInfo::exists(path)) {
+bool Settings::edit(QWidget *parent) {
+    QDialog dlg(parent);
+    dlg.setWindowTitle("Desktop Miku");
+    QFormLayout form(&dlg);
+    form.addRow(new QLabel("<h2 style='color:#13b69e'>Companion settings</h2>"));
+    auto spin = [&](QString label, int value, int min, int max, QString unit = " %") {
+        auto field = new QSpinBox;
+        field->setRange(min, max);
+        field->setValue(value);
+        field->setSuffix(unit);
+        form.addRow(label, field);
+        return field;
+    };
+    auto scale = spin("Character size", size, 72, 240, " px");
+    auto animation = spin("Animation speed", speed, 40, 180);
+    auto moves = spin("Movement frequency", frequency, 25, 200);
+    auto toss = spin("Throw sensitivity", sensitivity, 25, 200);
+    QComboBox choice, monitor;
+    choice.addItems(modes);
+    choice.setCurrentIndex(mode);
+    for (auto *s : qApp->screens())
+        monitor.addItem(s->name());
+    monitor.setCurrentText(display);
+    form.addRow("Mode", &choice);
+    form.addRow("Display", &monitor);
+    form.addRow("Show / hide", new QLabel("Meta + Shift + M"));
+    QCheckBox beep("System sound on click"), login("Launch at login");
+    beep.setChecked(sound);
+    login.setChecked(QFile::exists(startup()));
+    form.addRow(&beep);
+    form.addRow(&login);
+    QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+    form.addRow(&buttons);
+    QObject::connect(&buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    QObject::connect(&buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    if (!dlg.exec())
         return false;
-    }
-    QSettings desktop(path, QSettings::IniFormat);
-    return !desktop.value(QStringLiteral("Desktop Entry/Hidden"), false).toBool();
-}
-
-bool AppSettings::setLaunchAtLogin(bool enabled, const QString &executablePath) {
-    const QString path = autostartFilePath();
-    if (!enabled) {
-        if (!QFileInfo::exists(path)) {
-            return true;
-        }
-        return QFile::remove(path);
-    }
-
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        return false;
-    }
-
-    QTextStream out(&file);
-    out << "[Desktop Entry]\n"
-        << "Type=Application\n"
-        << "Name=Desktop Spider\n"
-        << "Comment=Lightweight interactive hanging spider companion\n"
-        << "Exec=\"" << executablePath << "\"\n"
-        << "Terminal=false\n"
-        << "X-KDE-autostart-phase=2\n"
-        << "StartupNotify=false\n";
-    file.close();
+    size = scale->value();
+    speed = animation->value();
+    frequency = moves->value();
+    sensitivity = toss->value();
+    display = monitor.currentText();
+    mode = Mode(choice.currentIndex());
+    sound = beep.isChecked();
+    save();
+    if (login.isChecked()) {
+        QDir().mkpath(QFileInfo(startup()).absolutePath());
+        QSaveFile f(startup());
+        if (!f.open(QIODevice::WriteOnly) ||
+            f.write(("[Desktop Entry]\nType=Application\nName=Desktop Miku\nExec=\"" +
+                     qApp->applicationFilePath() + "\"\n")
+                        .toUtf8()) < 0 ||
+            !f.commit())
+            QMessageBox::warning(parent, "Desktop Miku", "Could not save autostart entry.");
+    } else
+        QFile::remove(startup());
     return true;
 }
-
-} // namespace Spider

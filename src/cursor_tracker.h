@@ -4,7 +4,7 @@
 #include <QPointF>
 #include <QString>
 
-namespace Spider {
+namespace Miku {
 
 // Tracks the global pointer position on KDE Plasma Wayland by loading a tiny,
 // temporary KWin script over D-Bus (org.kde.kwin.Scripting) ONLY while Follow
@@ -14,9 +14,9 @@ namespace Spider {
 // Falls back gracefully without crashing if KWin scripting is unavailable.
 class CursorTracker : public QObject {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.local.DesktopSpider.Cursor")
+    Q_CLASSINFO("D-Bus Interface", "org.local.DesktopMiku.Cursor")
 
-public:
+  public:
     explicit CursorTracker(QObject *parent = nullptr);
     ~CursorTracker() override;
 
@@ -24,13 +24,13 @@ public:
     void stop();
     bool isRunning() const { return m_running; }
 
-public Q_SLOTS:
+  public Q_SLOTS:
     Q_SCRIPTABLE void updateCursor(const QString &coords);
 
-Q_SIGNALS:
+  Q_SIGNALS:
     void cursorMoved(const QPointF &globalPos);
 
-private:
+  private:
     bool registerDBusEndpoint();
     void unregisterDBusEndpoint();
     bool writeScriptFile();
@@ -43,4 +43,4 @@ private:
     QString m_pluginName;
 };
 
-} // namespace Spider
+} // namespace Miku

@@ -8,10 +8,10 @@
 #include <QStandardPaths>
 #include <QTextStream>
 
-namespace Spider {
+namespace Miku {
 
 namespace {
-constexpr const char *kDBusService = "org.local.DesktopSpider";
+constexpr const char *kDBusService = "org.local.DesktopMiku";
 constexpr const char *kDBusPath = "/Cursor";
 constexpr const char *kKWinService = "org.kde.KWin";
 constexpr const char *kKWinScriptingPath = "/Scripting";
@@ -19,12 +19,9 @@ constexpr const char *kKWinScriptingIface = "org.kde.kwin.Scripting";
 } // namespace
 
 CursorTracker::CursorTracker(QObject *parent)
-    : QObject(parent)
-    , m_pluginName(QStringLiteral("desktop_spider_cursor")) {}
+    : QObject(parent), m_pluginName(QStringLiteral("desktop_miku_cursor")) {}
 
-CursorTracker::~CursorTracker() {
-    stop();
-}
+CursorTracker::~CursorTracker() { stop(); }
 
 bool CursorTracker::registerDBusEndpoint() {
     if (m_dbusRegistered) {
@@ -36,11 +33,12 @@ bool CursorTracker::registerDBusEndpoint() {
         return false;
     }
 
-    bus.registerService(QString::fromLatin1(kDBusService));
-    const bool ok = bus.registerObject(
-        QString::fromLatin1(kDBusPath),
-        this,
-        QDBusConnection::ExportScriptableSlots);
+    if (!bus.registerService(QString::fromLatin1(kDBusService)))
+        return false;
+    const bool ok =
+        bus.registerObject(QString::fromLatin1(kDBusPath), this, QDBusConnection::ExportScriptableSlots);
+    if (!ok)
+        bus.unregisterService(QString::fromLatin1(kDBusService));
     m_dbusRegistered = ok;
     return ok;
 }
@@ -61,7 +59,7 @@ bool CursorTracker::writeScriptFile() {
         runtimeDir = QDir::tempPath();
     }
     QDir().mkpath(runtimeDir);
-    m_scriptPath = QDir(runtimeDir).filePath(QStringLiteral("desktop-spider-cursor.js"));
+    m_scriptPath = QDir(runtimeDir).filePath(QStringLiteral("desktop-miku-cursor.js"));
 
     QFile file(m_scriptPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
@@ -76,10 +74,12 @@ bool CursorTracker::writeScriptFile() {
         << "    if (now - lastSent < 16) return;\n"
         << "    lastSent = now;\n"
         << "    var p = workspace.cursorPos;\n"
-        << "    callDBus(\"org.local.DesktopSpider\", \"/Cursor\", \"org.local.DesktopSpider.Cursor\", \"updateCursor\", p.x + \",\" + p.y);\n"
+        << "    callDBus(\"org.local.DesktopMiku\", \"/Cursor\", \"org.local.DesktopMiku.Cursor\", "
+           "\"updateCursor\", p.x + \",\" + p.y);\n"
         << "}\n"
         << "workspace.cursorPosChanged.connect(sendCursor);\n"
         << "sendCursor();\n";
+    out.flush();
     file.close();
     return true;
 }
@@ -92,11 +92,8 @@ void CursorTracker::removeScriptFile() {
 }
 
 void CursorTracker::unloadKWinScript() {
-    QDBusInterface scripting(
-        QString::fromLatin1(kKWinService),
-        QString::fromLatin1(kKWinScriptingPath),
-        QString::fromLatin1(kKWinScriptingIface),
-        QDBusConnection::sessionBus());
+    QDBusInterface scripting(QString::fromLatin1(kKWinService), QString::fromLatin1(kKWinScriptingPath),
+                             QString::fromLatin1(kKWinScriptingIface), QDBusConnection::sessionBus());
     if (scripting.isValid()) {
         scripting.call(QStringLiteral("unloadScript"), m_pluginName);
     }
@@ -116,11 +113,8 @@ bool CursorTracker::start() {
         return false;
     }
 
-    QDBusInterface scripting(
-        QString::fromLatin1(kKWinService),
-        QString::fromLatin1(kKWinScriptingPath),
-        QString::fromLatin1(kKWinScriptingIface),
-        QDBusConnection::sessionBus());
+    QDBusInterface scripting(QString::fromLatin1(kKWinService), QString::fromLatin1(kKWinScriptingPath),
+                             QString::fromLatin1(kKWinScriptingIface), QDBusConnection::sessionBus());
 
     if (!scripting.isValid()) {
         removeScriptFile();
@@ -131,8 +125,7 @@ bool CursorTracker::start() {
     // Remove any stale script instance before loading fresh
     scripting.call(QStringLiteral("unloadScript"), m_pluginName);
 
-    QDBusReply<int> loadReply = scripting.call(
-        QStringLiteral("loadScript"), m_scriptPath, m_pluginName);
+    QDBusReply<int> loadReply = scripting.call(QStringLiteral("loadScript"), m_scriptPath, m_pluginName);
     if (!loadReply.isValid() || loadReply.value() < 0) {
         removeScriptFile();
         unregisterDBusEndpoint();
@@ -168,4 +161,4 @@ void CursorTracker::updateCursor(const QString &coords) {
     }
 }
 
-} // namespace Spider
+} // namespace Miku
